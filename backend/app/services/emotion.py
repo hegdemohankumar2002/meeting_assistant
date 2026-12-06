@@ -1,5 +1,9 @@
-from transformers import pipeline
 import logging
+
+try:
+    from transformers import pipeline
+except ImportError:
+    pipeline = None
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -10,6 +14,8 @@ _emotion_pipeline = None
 
 def get_emotion_pipeline():
     global _emotion_pipeline
+    if pipeline is None:
+        return None
     if _emotion_pipeline is None:
         logger.info("Loading emotion detection model...")
         try:

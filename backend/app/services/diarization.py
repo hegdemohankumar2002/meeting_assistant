@@ -1,7 +1,12 @@
 import os
-import torch
-from pyannote.audio import Pipeline
 from dotenv import load_dotenv
+
+try:
+    import torch
+    from pyannote.audio import Pipeline
+except ImportError:
+    torch = None
+    Pipeline = None
 
 load_dotenv()
 
@@ -11,6 +16,8 @@ _pipeline = None
 
 def _get_pipeline():
     global _pipeline
+    if Pipeline is None:
+        raise RuntimeError("pyannote.audio is not installed; skipping diarization.")
     if _pipeline is None:
         if not HF_TOKEN:
             raise ValueError("HF_TOKEN is missing in .env file. Required for pyannote.audio.")

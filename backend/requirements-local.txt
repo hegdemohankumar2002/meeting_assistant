@@ -1,0 +1,11 @@
+-r requirements.txt
+openai-whisper
+faster-whisper
+torch
+torchaudio
+noisereduce
+transformers
+accelerate
+pyannote.audio
+numpy
+soundfile
