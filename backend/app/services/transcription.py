@@ -46,7 +46,7 @@ def get_model(model_size="small"):
     return _models[model_size]
 
 
-def transcribe_audio(file_path: str, language: str = None, model_size: str = "small"):
+def transcribe_audio(file_path: str, language: str = None, model_size: str = "small", initial_prompt: str = None):
     """
     Transcribe audio file using faster-whisper.
     
@@ -63,12 +63,15 @@ def transcribe_audio(file_path: str, language: str = None, model_size: str = "sm
     model = get_model(model_size)
     
     # Transcribe with faster-whisper
+    # For live chunks (initial_prompt present), we trade some beam size for speed
+    is_live = initial_prompt is not None
     segments, info = model.transcribe(
         file_path,
         language=language,
-        beam_size=1,
-        vad_filter=True,  # Voice activity detection for better accuracy
-        vad_parameters=dict(min_silence_duration_ms=500)
+        beam_size=5 if not is_live else 2, # Increase beam for more accuracy/punctuation
+        initial_prompt=initial_prompt,
+        vad_filter=not is_live,  # Skip VAD for 2.5s chunks to save latency
+        vad_parameters=dict(min_silence_duration_ms=500) if not is_live else None
     )
     
     # Convert generator to list and format
@@ -97,7 +100,7 @@ def transcribe_audio(file_path: str, language: str = None, model_size: str = "sm
     return result
 
 
-def transcribe_audio_chunked(file_path: str, language: str = None, model_size: str = "small", chunk_callback=None):
+def transcribe_audio_chunked(file_path: str, language: str = None, model_size: str = "small", initial_prompt: str = None, chunk_callback=None):
     """
     Transcribe audio with streaming support - yields results as they're generated.
     
@@ -118,6 +121,7 @@ def transcribe_audio_chunked(file_path: str, language: str = None, model_size: s
         file_path,
         language=language,
         beam_size=1,
+        initial_prompt=initial_prompt,
         vad_filter=True,
         vad_parameters=dict(min_silence_duration_ms=500)
     )

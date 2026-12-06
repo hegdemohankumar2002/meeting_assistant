@@ -46,7 +46,7 @@ async def upload_file(file: UploadFile = File(...)):
 
 
 @router.post("/transcribe/chunk")
-async def transcribe_chunk(file: UploadFile = File(...)):
+async def transcribe_chunk(file: UploadFile = File(...), initial_prompt: str = Query(None)):
     """
     Fast transcription for small live-audio chunks to provide accurate real-time captions.
     """
@@ -55,8 +55,8 @@ async def transcribe_chunk(file: UploadFile = File(...)):
             tmp.write(await file.read())
             tmp_path = tmp.name
         
-        # Use 'tiny' model for a very fast punctuation-rich live caption pass to prevent CPU hanging
-        transcription_result = transcribe_audio(tmp_path, model_size="tiny")
+        # Use 'base' model for much better accuracy + context prompt to keep sentence flow
+        transcription_result = transcribe_audio(tmp_path, model_size="base", initial_prompt=initial_prompt)
         os.remove(tmp_path)
         
         return {"text": transcription_result["text"]}

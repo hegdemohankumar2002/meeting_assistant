@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
-
-const API = "http://localhost:8000";
+import { API_BASE as API } from "../config";
 
 function formatDuration(seconds) {
     if (!seconds) return "";

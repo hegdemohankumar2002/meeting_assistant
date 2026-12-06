@@ -2,6 +2,7 @@ from transformers import pipeline
 import logging
 import re
 import json
+import time
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -63,6 +64,7 @@ def extract_insights(transcript: str) -> dict:
         # Split long transcripts to fit context if needed, but for now we try a large chunk
         # or rely on the model's context window.
         
+        start_time = time.time()
         response = client.chat.completions.create(
             model=OLLAMA_MODEL,
             messages=[
@@ -72,6 +74,7 @@ def extract_insights(transcript: str) -> dict:
             response_format={"type": "json_object"},
             temperature=0.2
         )
+        logger.info(f"Intelligence LLM responded in {time.time() - start_time:.2f}s")
 
         content = response.choices[0].message.content
         data = json.loads(content)

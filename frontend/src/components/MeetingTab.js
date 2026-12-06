@@ -1,7 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-
-const API_BASE = "http://localhost:8000";
-const WS_BASE  = "ws://localhost:8000";
+import { API_BASE, WS_BASE } from "../config";
 
 const RESULT_TABS = ["Summary", "Transcript", "Speakers", "Roadmap", "Insights"];
 
@@ -57,9 +55,12 @@ const MeetingTab = ({ mode }) => {
     const chunkRecorderRef    = useRef(null);
     const chunkTimerRef       = useRef(null);
     const isTranscribingRef   = useRef(false);
+    const fullTranscriptRef   = useRef(""); // For context injection
     const speechRecognitionRef= useRef(null);
     const captionsEndRef      = useRef(null);
     const isRecordingRef      = useRef(false);
+
+    useEffect(() => { fullTranscriptRef.current = fullTranscript; }, [fullTranscript]);
 
     useEffect(() => { isRecordingRef.current = isRecording; }, [isRecording]);
     useEffect(() => { captionsEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [partialTranscript, fullTranscript]);
@@ -122,13 +123,22 @@ const MeetingTab = ({ mode }) => {
                         const blob = new Blob(localChunks, { type: "audio/webm" });
                         const fd = new FormData();
                         fd.append("file", blob, "chunk.webm");
+                        
+                        // Pass a smaller context (last 60 chars) to help Whisper stitch without causing hallucination loops
+                        const prompt = fullTranscriptRef.current.slice(-60);
                         try {
-                            const res = await fetch(`${API_BASE}/transcribe/chunk`, { method: "POST", body: fd });
+                            const res = await fetch(`${API_BASE}/transcribe/chunk?initial_prompt=${encodeURIComponent(prompt)}`, { method: "POST", body: fd });
                             if (res.ok) {
                                 const data = await res.json();
                                 if (data.text) {
-                                    setPartialTranscript(""); // Clear interim prediction
-                                    setFullTranscript(p => p + (p ? " " : "") + data.text.trim());
+                                    setPartialTranscript(""); 
+                                    setFullTranscript(p => {
+                                        const newText = data.text.trim();
+                                        if (!newText || newText.length < 2) return p;
+                                        // Simple deduplication: if the new chunk is almost identical to the end of the current transcript, skip it
+                                        if (p.endsWith(newText)) return p;
+                                        return p + (p && !p.endsWith(" ") ? " " : "") + newText;
+                                    });
                                 }
                             }
                         } catch (err) {}
@@ -140,7 +150,7 @@ const MeetingTab = ({ mode }) => {
                     chunkTimerRef.current = setTimeout(() => {
                         if (chunkRec.state !== "inactive") chunkRec.stop();
                         startChunkRecorder();
-                    }, 4000); // Send to whisper every 4s
+                    }, 2500); // Send to whisper every 2.5s for near-realtime feel
                 } catch (e) { console.error("Chunk setup error", e); }
             };
             startChunkRecorder();
@@ -303,6 +313,7 @@ const MeetingTab = ({ mode }) => {
                     <div className="live-text" style={{ width: "90%" }}>
                         {fullTranscript}
                         {partialTranscript && <span className="live-partial"> {partialTranscript}</span>}
+                        {isTranscribingRef.current && <span className="live-ghosting"> ...thinking 💫</span>}
                         <div ref={captionsEndRef} />
                     </div>
                 </div>

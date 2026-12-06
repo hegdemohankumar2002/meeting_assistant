@@ -107,15 +107,18 @@ def summarize_with_llm(text: str) -> dict:
             "}"
         )
 
+        logger.info(f"Sending request to LLM ({OLLAMA_MODEL})...")
+        start_time = time.time()
         response = client.chat.completions.create(
             model=OLLAMA_MODEL,
             messages=[
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": f"Transcript:\n{text}"} # Removed truncation, relying on caller map-reduce or context window
+                {"role": "user", "content": f"Transcript:\n{text}"} 
             ],
             response_format={"type": "json_object"},
             temperature=0.2
         )
+        logger.info(f"LLM responded in {time.time() - start_time:.2f}s")
 
         content = response.choices[0].message.content
         
@@ -338,6 +341,9 @@ def summarize_structured(text: str) -> dict:
     else:
         logger.info(f"Short text detected ({word_count} words). Using Direct LLM Strategy.")
         llm_result = summarize_with_llm(text)
+    
+    if not llm_result:
+        logger.warning("LLM strategy failed or returned None. Checking local fallback...")
 
     if llm_result:
         logger.info("LLM summarization successful.")
